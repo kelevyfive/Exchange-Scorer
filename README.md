@@ -70,7 +70,7 @@ Used for diversity scoring but not ranked themselves:
    - **Returns:** 2025 FY and 2026 YTD % (leave blank if not disclosed)
    - **Qualitative (1–5):** Liquidity, currency regime, catalyst strength, political risk, demographic tailwind, momentum, retail traffic
 
-Changes only save locally until you click "Save changes" — the browser remembers your edits if you close and reopen without saving.
+Click **Save changes** to keep your edits. On the website or a local copy they are saved in your browser, so they survive a reload but other people don't see them. Closing the tab without saving discards them.
 
 ### Programmatic Add (Code)
 
@@ -183,10 +183,10 @@ To add a sixth lens or beyond:
 ### Architecture Highlights
 
 **Data flow:**
-1. `DEFAULT_DATA` or saved state (`data/state.json`) → `DATA` (live copy)
+1. Saved state (this browser's copy, or `data/state.json`) or `DEFAULT_DATA` → `DATA` (live copy)
 2. User edits `DATA` in the browser
-3. Clicking "Save changes" publishes `DATA` to `data/state.json`
-4. Next visitor loads from `data/state.json`
+3. Clicking "Save changes" stores `DATA`: in `data/state.json` in an Artifact, or in the browser's `localStorage` anywhere else
+4. The next visit loads the saved version (for everyone in an Artifact, for that browser only elsewhere)
 
 **Scoring pipeline:**
 1. `computeLensScore(exchange, lensKey)` calculates a 0–100 score
@@ -199,8 +199,10 @@ To add a sixth lens or beyond:
 
 **Persistence:**
 - If `window.claude.use("artifact")` is available (in an Artifact context), edits are saved to `data/state.json`
-- Otherwise, edits stay local to the browser tab
-- Discarding changes re-fetches `data/state.json` or falls back to `DEFAULT_DATA`
+- Otherwise, edits are saved to `localStorage` under `exchange-scorer:data:v1`, for that browser only
+- If the browser blocks storage, the save status says edits will be lost on reload
+- Discarding changes goes back to the last saved version
+- A browser's saved copy takes precedence over later changes to `DEFAULT_DATA`; "Restore original data" clears it
 
 ### Key Functions
 
@@ -268,6 +270,7 @@ The framework mentions 13 extended-universe exchanges (BVMAC, Algeria, Mozambiqu
 
 **Q: Changes aren't saving.**
 - Check that you're clicking "Save changes" (not just editing). The status should show "Saved ✓".
+- On the website, edits are saved per browser. They won't appear on another device, in a private window, or after clearing site data.
 - If in an Artifact context, you should have write permissions. If read-only, you can explore locally but edits won't persist across sessions.
 
 **Q: An exchange is missing from the "Strongest in Sector" lens.**
@@ -278,7 +281,7 @@ The framework mentions 13 extended-universe exchanges (BVMAC, Algeria, Mozambiqu
 
 **Q: How do I reset to shipped defaults?**
 - Click "Reset to framework defaults" in the Lens card to restore default weights for the current lens.
-- To reset all data, clear your browser's site data for this page, or if in an Artifact, discard changes.
+- To reset all exchange data, click "Restore original data" (shown once this browser has a saved version).
 
 ## Data Sources
 
