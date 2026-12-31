@@ -2,7 +2,7 @@
 
 A multi-lens scoring system for evaluating African stock exchange candidates. Built to help Sprout Investing systematically evaluate which exchanges to add to its portfolio based on performance, growth potential, sector strength, and portfolio fit.
 
-**🚀 [Open the Calculator Online via GitHub Pages](https://kel5star.github.io/Exchange-Scorer/)** *(no installation required)*
+**🚀 [Open the Calculator Online via GitHub Pages](https://kelevyfive.github.io/Exchange-Scorer/calculator.html)** *(no installation required)*
 
 *Note: Requires GitHub Pages to be enabled in repo settings (see Hosting & Deployment section below)*
 
@@ -21,7 +21,7 @@ Each lens combines quantitative metrics (returns, market trends) with qualitativ
 ## Quick Start
 
 ### Online (Recommended)
-Click the link above: **[Open the Calculator Online](https://htmlpreview.github.io/?https://raw.githubusercontent.com/kel5star/Exchange-Scorer/main/calculator.html)**
+Click the link above: **[Open the Calculator Online](https://kelevyfive.github.io/Exchange-Scorer/calculator.html)**
 
 No installation needed — updates within minutes of pushing changes.
 
@@ -322,7 +322,7 @@ The recommended way to share the calculator online:
 5. Wait 1-2 minutes for deployment
 
 Your calculator will be live at:  
-**https://kel5star.github.io/Exchange-Scorer/**
+**https://kelevyfive.github.io/Exchange-Scorer/calculator.html**
 
 The site updates automatically whenever you push changes to `main`.
 
@@ -330,7 +330,7 @@ The site updates automatically whenever you push changes to `main`.
 
 Clone the repository and open `calculator.html` in your browser:
 ```bash
-git clone https://github.com/kel5star/Exchange-Scorer.git
+git clone https://github.com/kelevyfive/Exchange-Scorer.git
 cd Exchange-Scorer
 # Open calculator.html in your browser
 ```
