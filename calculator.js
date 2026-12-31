@@ -21,8 +21,8 @@ const EXISTING = [
 // return2025 / returnYTD2026: null = not disclosed / not comparable -> excluded & reweighted, never zero.
 // liquidity/currencyRegime/catalystStrength/politicalRisk/demographicTailwind/momentum/retailTraffic: 1-5, editable.
 // DEFAULT_DATA seeds a fresh copy of this artifact. The live, editable copy lives in `DATA` and,
-// when a viewer can write to this page, is saved to data/state.json so edits and newly added
-// exchanges persist for everyone rather than resetting on reload.
+// is saved to data/state.json (Artifact) or this browser's localStorage (anywhere else) so edits
+// and newly added exchanges survive a reload. See "Persistence" below.
 const DEFAULT_DATA = [
   { id:"ma", name:"Casablanca SE", country:"Morocco", region:"North Africa", currencyZone:"managed-float",
     tradingBegan:1929, sector:"Financials", sectorConf:"high",
@@ -492,54 +492,101 @@ document.getElementById("addExchange").onclick = ()=>{
   markDirty();
 };
 
-// ---------- Shared persistence (artifact capability) ----------
-// DATA changes only reach data/state.json — and therefore every other
-// viewer — when someone clicks "Save changes". Exploring (dragging sliders,
-// typing test numbers, adding a throwaway exchange) never sticks on its
-// own: close the tab without saving and the next person who opens this
-// link still sees exactly what was last deliberately saved.
+// ---------- Persistence ----------
+// Edits stick only when someone clicks "Save changes"; closing the tab
+// without saving brings back the last saved version. Where they go:
+//  - "shared"  (Artifact): data/state.json, visible to everyone with the link.
+//  - "browser" (GitHub Pages, local file): localStorage, this browser only.
+//  - "none"    (no Artifact, storage blocked): nowhere; the status says so.
+const STORAGE_KEY = "exchange-scorer:data:v1";
 let artifactAPI = null;
+let saveMode = "none";
 let dirty = false;
 let readOnly = false;
 let lastSavedJSON = "";
 
 const SAVE_STATUS_TEXT = {
-  "local-only":"Editing in this browser tab only — nothing here can be shared.",
-  "ready":"Nothing to save yet — matches what's shared.",
-  "dirty":"Unsaved changes — only visible in this tab until you save.",
-  "saving":"Saving…",
-  "saved":"Saved ✓ — visible to everyone with this link.",
-  "readonly":"Read-only here — your edits won't be saved for others.",
-  "error":"Couldn't save — try again.",
+  shared:{
+    "ready":"Nothing to save yet — matches what's shared.",
+    "dirty":"Unsaved changes — only visible in this tab until you save.",
+    "saving":"Saving…",
+    "saved":"Saved ✓ — visible to everyone with this link.",
+    "readonly":"Read-only here — your edits won't be saved for others.",
+    "error":"Couldn't save — try again.",
+  },
+  browser:{
+    "ready":"Nothing to save yet — showing the original data.",
+    "restored":"Showing the version saved in this browser.",
+    "dirty":"Unsaved changes — will be lost on reload until you save.",
+    "saved":"Saved ✓ — in this browser only.",
+    "error":"Couldn't save — this browser's storage is full or blocked.",
+  },
+  none:{
+    "local-only":"This browser is blocking storage — edits will be lost on reload.",
+  },
 };
 function setSaveStatus(state){
   const el = document.getElementById("saveStatus");
-  if(el){ el.textContent = SAVE_STATUS_TEXT[state] || ""; el.className = "save-status " + state; }
+  if(el){ el.textContent = SAVE_STATUS_TEXT[saveMode][state] || ""; el.className = "save-status " + state; }
   const saveBtn = document.getElementById("saveChanges");
   const discardBtn = document.getElementById("discardChanges");
-  if(saveBtn) saveBtn.disabled = !(dirty && artifactAPI && !readOnly);
+  const restoreBtn = document.getElementById("restoreOriginal");
+  if(saveBtn) saveBtn.disabled = !(dirty && saveMode!=="none" && !readOnly);
   if(discardBtn) discardBtn.style.display = dirty ? "inline" : "none";
+  if(restoreBtn) restoreBtn.style.display = (saveMode==="browser" && readBrowserCopy()) ? "inline" : "none";
+}
+function refreshSaveStatus(){
+  if(saveMode==="none") setSaveStatus("local-only");
+  else if(readOnly) setSaveStatus("readonly");
+  else if(dirty) setSaveStatus("dirty");
+  else setSaveStatus(saveMode==="browser" && readBrowserCopy() ? "restored" : "ready");
+}
+
+function browserStorageWorks(){
+  try{
+    const probe = STORAGE_KEY + ":probe";
+    localStorage.setItem(probe, "1");
+    localStorage.removeItem(probe);
+    return true;
+  } catch(e){ return false; }
+}
+// The saved array, or null if there is none or it isn't usable.
+function readBrowserCopy(){
+  try{
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    return Array.isArray(saved) && saved.every(d=>d && d.id) ? saved : null;
+  } catch(e){ return null; }
 }
 
 async function initSaveCapability(){
-  if(!window.claude || !window.claude.use){ setSaveStatus("local-only"); return; }
-  try{
-    artifactAPI = await window.claude.use("artifact");
-  } catch(e){ artifactAPI = null; }
-  setSaveStatus(artifactAPI ? "ready" : "local-only");
+  if(window.claude && window.claude.use){
+    try{ artifactAPI = await window.claude.use("artifact"); } catch(e){ artifactAPI = null; }
+  }
+  saveMode = artifactAPI ? "shared" : (browserStorageWorks() ? "browser" : "none");
+  const saved = saveMode==="browser" ? readBrowserCopy() : null;
+  // Don't clobber edits made while the capability check was pending.
+  if(saved && !dirty) showData(saved);
+  refreshSaveStatus();
 }
 
 function markDirty(){
   dirty = (JSON.stringify(DATA) !== lastSavedJSON);
-  if(!artifactAPI){ setSaveStatus("local-only"); return; }
-  setSaveStatus(readOnly ? "readonly" : (dirty ? "dirty" : "ready"));
+  refreshSaveStatus();
 }
 
 async function doSave(){
-  if(!artifactAPI || readOnly || !dirty) return;
+  if(saveMode==="none" || readOnly || !dirty) return;
+  const json = JSON.stringify(DATA);
+  if(saveMode==="browser"){
+    try{ localStorage.setItem(STORAGE_KEY, json); }
+    catch(e){ setSaveStatus("error"); return; }
+    lastSavedJSON = json;
+    dirty = false;
+    setSaveStatus("saved");
+    return;
+  }
   setSaveStatus("saving");
   try{
-    const json = JSON.stringify(DATA);
     await artifactAPI.publish({ "data/state.json": json });
     lastSavedJSON = json;
     dirty = false;
@@ -556,32 +603,37 @@ async function doSave(){
 }
 document.getElementById("saveChanges").onclick = doSave;
 
-async function discardChanges(){
+// What the page shows when this browser has no saved copy of its own.
+async function loadOriginalData(){
   try{
     const res = await fetch("data/state.json", {cache:"no-store"});
-    DATA = res.ok ? await res.json() : JSON.parse(JSON.stringify(DEFAULT_DATA));
-  } catch(e){
-    DATA = JSON.parse(JSON.stringify(DEFAULT_DATA));
-  }
+    if(res.ok) return await res.json();
+  } catch(e){ /* not published, or opened from disk */ }
+  return JSON.parse(JSON.stringify(DEFAULT_DATA));
+}
+// Show `data` as the current saved version, with nothing unsaved.
+function showData(data){
+  DATA = data;
   lastSavedJSON = JSON.stringify(DATA);
   dirty = false;
   openEditorId = null; openRowId = null;
   renderAll(); renderEditor();
-  setSaveStatus(!artifactAPI ? "local-only" : (readOnly ? "readonly" : "ready"));
 }
-document.getElementById("discardChanges").onclick = discardChanges;
+
+document.getElementById("discardChanges").onclick = async ()=>{
+  showData((saveMode==="browser" && readBrowserCopy()) || await loadOriginalData());
+  refreshSaveStatus();
+};
+document.getElementById("restoreOriginal").onclick = async ()=>{
+  if(!confirm("Delete the version saved in this browser and go back to the original data?")) return;
+  localStorage.removeItem(STORAGE_KEY);
+  showData(await loadOriginalData());
+  refreshSaveStatus();
+};
 
 // ---------- Boot ----------
 async function boot(){
-  try{
-    const res = await fetch("data/state.json", {cache:"no-store"});
-    DATA = res.ok ? await res.json() : JSON.parse(JSON.stringify(DEFAULT_DATA));
-  } catch(e){
-    DATA = JSON.parse(JSON.stringify(DEFAULT_DATA));
-  }
-  lastSavedJSON = JSON.stringify(DATA);
-  renderAll();
-  renderEditor();
+  showData(await loadOriginalData());
   initSaveCapability();
 }
 boot();

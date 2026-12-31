@@ -194,7 +194,7 @@ input[type=range]::-moz-range-thumb{
 .save-status{font-size:11.5px; font-family:'IBM Plex Mono';}
 .save-status.saving{color:var(--ink-faint);}
 .save-status.saved{color:var(--good);}
-.save-status.ready{color:var(--ink-faint);}
+.save-status.ready, .save-status.restored{color:var(--ink-faint);}
 .save-status.dirty{color:var(--warn);}
 .save-status.local-only{color:var(--warn);}
 .save-status.readonly{color:var(--warn);}
